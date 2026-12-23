@@ -308,9 +308,10 @@ export default class LANSyncPlugin extends Plugin {
     // Any web page or message can open an obsidian:// link, so nothing is
     // changed without the user's confirmation.
     const key = params.key ? params.key.trim() : "";
-    // The vault the link's device syncs (plan 6.3); links from before 0.5
-    // carry none.
-    const vault = params.vault && isValidVaultId(params.vault.trim()) ? params.vault.trim() : "";
+    // The vault the link's device syncs (plan 6.3). Links from before 0.5
+    // carry none; those of 0.5.0 to 0.5.4 carry it as "vault", which Obsidian
+    // keeps for itself (see buildPeerURI).
+    const vault = params.vid && isValidVaultId(params.vid.trim()) ? params.vid.trim() : "";
     const changesVault = !!vault && vault !== this.getVaultId();
     const changesKey =
       !!key && normalizeSyncKey(key) !== normalizeSyncKey(this.settings.syncKey);

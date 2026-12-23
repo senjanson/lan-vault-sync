@@ -8,8 +8,10 @@ export function buildPeerURI(ip: string, port: number, syncKey?: string, vaultId
   let uri = `obsidian://${PLUGIN_ID}?address=${ip}:${port}`;
   if (syncKey) uri += `&key=${encodeURIComponent(syncKey)}`;
   // The vault's ID, so the other device joins this vault whatever its
-  // folder is called there (plan 6.3).
-  if (vaultId) uri += `&vault=${encodeURIComponent(vaultId)}`;
+  // folder is called there (plan 6.3). Not named "vault": Obsidian reads
+  // that one itself, as the name of the vault to open, and a link naming a
+  // vault it does not have never reaches the plugin.
+  if (vaultId) uri += `&vid=${encodeURIComponent(vaultId)}`;
   return uri;
 }
 

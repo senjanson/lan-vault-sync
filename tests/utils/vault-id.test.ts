@@ -19,7 +19,14 @@ describe('vault ID', () => {
 
   it('puts the vault ID in the pairing link', () => {
     expect(buildPeerURI('10.0.0.2', 5000, 'KEY', 'v-0123456789abcdef01')).toBe(
-      'obsidian://lan-vault-sync?address=10.0.0.2:5000&key=KEY&vault=v-0123456789abcdef01',
+      'obsidian://lan-vault-sync?address=10.0.0.2:5000&key=KEY&vid=v-0123456789abcdef01',
     );
+  });
+
+  it('uses no parameter that Obsidian reads itself, which would keep the link from the plugin', () => {
+    const uri = buildPeerURI('10.0.0.2', 5000, 'KEY', randomVaultId());
+    const names = [...new URLSearchParams(uri.slice(uri.indexOf('?'))).keys()];
+    expect(names).toEqual(['address', 'key', 'vid']);
+    for (const reserved of ['vault', 'path', 'file', 'action']) expect(names).not.toContain(reserved);
   });
 });

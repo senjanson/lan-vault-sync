@@ -41,6 +41,8 @@ vi.mock('../src/sync/sync-coordinator', async () => {
 });
 vi.mock('../src/conflict/conflict-backup-service', () => ({ ConflictBackupService: class {} }));
 
+vi.mock('../src/ui/confirm-modal', () => ({ confirmDialog: vi.fn(async () => true) }));
+
 const { notices } = vi.hoisted(() => ({ notices: [] as string[] }));
 vi.mock('obsidian', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -50,6 +52,8 @@ vi.mock('obsidian', async (importOriginal) => ({
 import LANSyncPlugin from '../src/main';
 import { SyncCoordinator } from '../src/sync/sync-coordinator';
 import { RECOVERY_VIEW_TYPE } from '../src/history/recovery-view';
+import { confirmDialog } from '../src/ui/confirm-modal';
+import { buildPeerURI } from '../src/ui/qr-code';
 
 (globalThis as any).document ??= { visibilityState: 'visible' };
 (globalThis as any).window ??= globalThis;
@@ -129,6 +133,45 @@ describe('reconnecting', () => {
     expect(retries).toBe(2);
     plugin.coordinator = null;
     await plugin.onunload();
+  });
+});
+
+describe('pairing link', () => {
+  const ID = 'v-0123456789abcdef01';
+
+  /** Opens a link the way Obsidian does in a vault called "Phone". */
+  async function open(uri: string) {
+    const plugin = createPlugin() as any;
+    plugin.app.vault.getName = () => 'Phone';
+    plugin.loadData = async () => ({ enabled: false, syncKey: 'OLDK-EYOL' });
+    let handler: (params: Record<string, string>) => Promise<void> = async () => undefined;
+    plugin.registerObsidianProtocolHandler = (_action: string, cb: typeof handler) => { handler = cb; };
+    const added = vi.spyOn(plugin, 'addManualPeer').mockResolvedValue(true);
+    vi.mocked(confirmDialog).mockClear();
+    await plugin.onload();
+    const params = Object.fromEntries(new URLSearchParams(uri.slice(uri.indexOf('?'))));
+    // Obsidian looks for the vault named here, and drops the link without one.
+    if (!params.vault || params.vault.toLowerCase() === 'phone') {
+      await handler({ ...params, action: 'lan-vault-sync' });
+    }
+    await plugin.onunload();
+    return { plugin, added };
+  }
+
+  it('asks, then takes the address, key and vault ID of the QR code', async () => {
+    const { plugin, added } = await open(buildPeerURI('10.0.0.2', 5000, 'NEWK-EYNE', ID));
+    expect(confirmDialog).toHaveBeenCalledTimes(1);
+    expect(plugin.settings.vaultId).toBe(ID);
+    expect(plugin.settings.syncKey).toBe('NEWK-EYNE');
+    expect(added).toHaveBeenCalledWith('10.0.0.2:5000');
+  });
+
+  it('leaves the vault ID alone when the link carries none, or one it does not make', async () => {
+    for (const vid of ['', '&vid=Notes']) {
+      const { plugin, added } = await open(buildPeerURI('10.0.0.2', 5000) + vid);
+      expect(plugin.settings.vaultId).toBeFalsy();
+      expect(added).toHaveBeenCalledWith('10.0.0.2:5000');
+    }
   });
 });
 
